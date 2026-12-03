@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #090d0b;
+  --color-foreground: #f6f8f4;
+  --color-card: #101512;
+  --color-primary: #b4f179;
+  --color-primary-foreground: #10170c;
+  --color-muted: #171e19;
+  --color-muted-foreground: #a3ada5;
+  --color-border: #29332c;
+  --font-sans: "Roobert", "Inter", "Helvetica Neue", Arial, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: "Roobert", "Inter", "Helvetica Neue", Arial, sans-serif; }
+button, a, input { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid #b4f179; outline-offset: 3px; }
+.auth-glow {
+  background:
+    radial-gradient(ellipse 42rem 42rem at 4% 18%, rgba(38, 78, 59, .36), transparent 68%),
+    radial-gradient(ellipse 34rem 36rem at 96% 90%, rgba(36, 71, 48, .2), transparent 70%);
+}
+.auth-card { animation: rise-in .55s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

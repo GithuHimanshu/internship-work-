@@ -1,0 +1,31 @@
+python -m venv venv
+venv\Scripts\activate
+
+pip install -r backend/requirements.txt 
+or
+pip install "fastapi[standard]" sqlalchemy "psycopg[binary]" python-dotenv pyjwt "pwdlib[argon2]" alembic psycopg2 
+
+if need
+pip freeze > requirements.txt
+
+
+alembic init alembic
+alembic revision --autogenerate -m "add  table in db "
+alembic upgrade head
+
+ python create_admin.py
+
+fastapi dev main.py  
+
+uvicorn main:app --reload
+
+
+
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+python -c "import secrets; print(secrets.token_urlsafe(64))" 
+
+
+
+
+
+

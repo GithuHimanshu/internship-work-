@@ -69,7 +69,10 @@ def get_current_member(
         )
 
     member = db.scalar(
-        select(Member).where(Member.user_id == current_user.id)
+        select(Member).where(
+            Member.user_id == current_user.id,
+            Member.deleted_at.is_(None),
+        )
     )
     if member is None:
         raise HTTPException(
@@ -95,7 +98,10 @@ def get_current_trainer(
         )
 
     trainer = db.scalar(
-        select(Trainer).where(Trainer.user_id == current_user.id)
+        select(Trainer).where(
+            Trainer.user_id == current_user.id,
+            Trainer.deleted_at.is_(None),
+        )
     )
     if trainer is None:
         raise HTTPException(

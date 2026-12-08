@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
@@ -109,6 +109,7 @@ class MemberResponse(BaseModel):
     emergency_contact: Optional[str]
     joined_at: date
     is_active: bool
+    deleted_at: Optional[datetime]
     trainer_id: Optional[uuid.UUID]
     trainer: Optional[TrainerSimple]
 

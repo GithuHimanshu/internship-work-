@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -39,7 +40,30 @@ def get_members(
     query = (
         select(Member)
         .options(selectinload(Member.trainer))
-        .order_by(Member.joined_at.desc(), Member.id)
+        .where(Member.deleted_at.is_(None))
+        .order_by(
+            Member.created_at.desc(),
+            Member.joined_at.desc(),
+            Member.id.desc(),
+        )
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(db.scalars(query).all())
+
+
+@router.get("/deleted", response_model=list[MemberResponse])
+def get_deleted_members(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, Depends(require_permissions("members:read:any"))],
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> list[Member]:
+    query = (
+        select(Member)
+        .options(selectinload(Member.trainer))
+        .where(Member.deleted_at.is_not(None))
+        .order_by(Member.deleted_at.desc(), Member.id)
         .limit(limit)
         .offset(offset)
     )
@@ -100,7 +124,7 @@ def get_member(
         .options(selectinload(Member.trainer))
         .where(Member.id == member_id)
     )
-    if member is None:
+    if member is None or member.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found.",
@@ -134,7 +158,7 @@ def create_member(
 
     if data.trainer_id is not None:
         trainer = db.get(Trainer, data.trainer_id)
-        if trainer is None:
+        if trainer is None or trainer.deleted_at is not None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Trainer not found.",
@@ -164,7 +188,7 @@ def provision_member_account(
     _: Annotated[User, Depends(require_permissions("members:manage_accounts"))],
 ) -> User:
     member = db.get(Member, member_id)
-    if member is None:
+    if member is None or member.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found.",
@@ -227,7 +251,7 @@ def update_member(
     _: Annotated[User, Depends(require_permissions("members:update"))],
 ) -> Member:
     member = db.get(Member, member_id)
-    if member is None:
+    if member is None or member.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found.",
@@ -287,7 +311,7 @@ def update_member(
 
     if changes.get("trainer_id") is not None:
         trainer = db.get(Trainer, changes["trainer_id"])
-        if trainer is None:
+        if trainer is None or trainer.deleted_at is not None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Trainer not found.",
@@ -315,14 +339,34 @@ def delete_member(
     _: Annotated[User, Depends(require_permissions("members:delete"))],
 ) -> Response:
     member = db.get(Member, member_id)
-    if member is None:
+    if member is None or member.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found.",
         )
 
+    member.deleted_at = datetime.now(timezone.utc)
+    member.is_active = False
     if member.user is not None:
         member.user.is_active = False
-    db.delete(member)
     commit_or_conflict(db)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{member_id}/restore", response_model=MemberResponse)
+def restore_member(
+    member_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, Depends(require_permissions("members:delete"))],
+) -> Member:
+    member = db.get(Member, member_id)
+    if member is None or member.deleted_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Deleted member not found.",
+        )
+
+    member.deleted_at = None
+    commit_or_conflict(db)
+    db.refresh(member)
+    return member

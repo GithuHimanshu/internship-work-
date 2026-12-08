@@ -11,7 +11,12 @@ def normalize_phone(value: object) -> object:
 
 MemberName = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=100,
+        pattern=r"^[\p{L}]+(?:[ '\u{2019}.-][\p{L}]+)*$",
+    ),
 ]
 PhoneNumber = Annotated[
     str,

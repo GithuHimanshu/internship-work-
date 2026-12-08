@@ -8,7 +8,12 @@ from models.user_model import User
 
 
 def get_trainer_profile(db: Session, user: User) -> Trainer:
-    trainer = db.scalar(select(Trainer).where(Trainer.user_id == user.id))
+    trainer = db.scalar(
+        select(Trainer).where(
+            Trainer.user_id == user.id,
+            Trainer.deleted_at.is_(None),
+        )
+    )
     if trainer is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

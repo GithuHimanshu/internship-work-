@@ -1,37 +1,19 @@
 import Joi from "joi";
-import { gymApi, clearAccessToken } from "@/lib/gym-api";
-import { validateApiResponse, validateForm } from "@/lib/validation";
-
-export type UserRole = "admin" | "trainer" | "member";
-
-export type User = {
-  id: string;
-  email: string;
-  role: UserRole;
-  is_active: boolean;
-};
-
-export type LoginResponse = {
-  access_token: string;
-  token_type: "bearer";
-};
-
-export type RegistrationResponse = {
-  user: User;
-  member_id: string;
-};
-
-type LoginInput = {
-  email: string;
-  password: string;
-};
-
-type SignupInput = {
-  full_name: string;
-  phone: string;
-  email: string;
-  password: string;
-};
+import { gymApi, clearAccessToken } from "@/api/client";
+import {
+  personNameSchema,
+  phoneNumberSchema,
+  validateApiResponse,
+  validateForm,
+} from "@/lib/validation";
+import type {
+  LoginInput,
+  LoginResponse,
+  RegistrationResponse,
+  SignupInput,
+  User,
+  UserRole,
+} from "@/types/auth";
 
 const emailSchema = Joi.string()
   .trim()
@@ -50,18 +32,12 @@ const loginSchema = Joi.object({
 });
 
 const signupSchema = Joi.object({
-  full_name: Joi.string().trim().min(1).max(100).required().messages({
+  full_name: personNameSchema.required().messages({
     "string.empty": "Name is required.",
-    "string.max": "Name must be 100 characters or fewer.",
   }),
-  phone: Joi.string()
-    .trim()
-    .pattern(/^\+?[0-9\s().-]{7,20}$/)
-    .required()
-    .messages({
-      "string.pattern.base": "Enter a valid phone number.",
-      "string.empty": "Phone number is required.",
-    }),
+  phone: phoneNumberSchema.required().messages({
+    "string.empty": "Phone number is required.",
+  }),
   email: emailSchema,
   password: Joi.string().min(8).max(128).required().messages({
     "string.min": "Use at least 8 characters.",

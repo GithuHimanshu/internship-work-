@@ -1,6 +1,4 @@
-import axios, {
-  type InternalAxiosRequestConfig,
-} from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 
 const accessTokenKey = "access_token";
 
@@ -76,7 +74,9 @@ gymApi.interceptors.response.use(
           .post<TokenResponse>("/api/v1/auth/refresh")
           .then(({ data }) => {
             if (!data.access_token) {
-              throw new Error("Refresh response did not include an access token.");
+              throw new Error(
+                "Refresh response did not include an access token.",
+              );
             }
             saveAccessToken(data.access_token);
             return data.access_token;

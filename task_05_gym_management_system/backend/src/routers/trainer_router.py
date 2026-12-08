@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -20,6 +21,7 @@ from schemas.trainer_schema import (
     TrainerMembersResponse,
     TrainerMemberResponse,
     TrainerResponse,
+    TrainerSelfUpdate,
     TrainerUpdate,
 )
 from schemas.auth_schema import ProvisionProfileAccountRequest, UserResponse
@@ -35,15 +37,48 @@ def get_trainers(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> TrainerListResponse:
+    total_count = db.scalar(
+        select(func.count(Trainer.id)).where(Trainer.deleted_at.is_(None))
+    )
     trainers = db.scalars(
         select(Trainer)
-        .order_by(Trainer.full_name, Trainer.id)
+        .where(Trainer.deleted_at.is_(None))
+        .order_by(
+            Trainer.created_at.desc(),
+            Trainer.joining_date.desc(),
+            Trainer.id.desc(),
+        )
         .limit(limit)
         .offset(offset)
     ).all()
     return TrainerListResponse(
         message="Trainers retrieved successfully.",
         data=list(trainers),
+        total_count=total_count or 0,
+    )
+
+
+@router.get("/deleted", response_model=TrainerListResponse)
+def get_deleted_trainers(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, Depends(require_permissions("trainers:read:any"))],
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> TrainerListResponse:
+    total_count = db.scalar(
+        select(func.count(Trainer.id)).where(Trainer.deleted_at.is_not(None))
+    )
+    trainers = db.scalars(
+        select(Trainer)
+        .where(Trainer.deleted_at.is_not(None))
+        .order_by(Trainer.deleted_at.desc(), Trainer.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return TrainerListResponse(
+        message="Deleted trainers retrieved successfully.",
+        data=list(trainers),
+        total_count=total_count or 0,
     )
 
 
@@ -54,6 +89,33 @@ def get_my_profile(
     return trainer
 
 
+@router.patch("/me", response_model=TrainerResponse)
+def update_my_profile(
+    data: TrainerSelfUpdate,
+    trainer: Annotated[Trainer, Depends(get_current_trainer)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Trainer:
+    changes = data.model_dump(exclude_unset=True)
+    if "phone" in changes and changes["phone"] != trainer.phone:
+        duplicate = db.scalar(
+            select(Trainer.id).where(
+                Trainer.phone == changes["phone"],
+                Trainer.id != trainer.id,
+            )
+        )
+        if duplicate:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A trainer with this phone number already exists.",
+            )
+
+    for field, value in changes.items():
+        setattr(trainer, field, value)
+    commit_or_conflict(db)
+    db.refresh(trainer)
+    return trainer
+
+
 @router.get("/me/members", response_model=TrainerMembersResponse)
 def get_my_members(
     trainer: Annotated[Trainer, Depends(get_current_trainer)],
@@ -61,8 +123,15 @@ def get_my_members(
 ) -> TrainerMembersResponse:
     members = db.scalars(
         select(Member)
-        .where(Member.trainer_id == trainer.id)
-        .order_by(Member.full_name, Member.id)
+        .where(
+            Member.trainer_id == trainer.id,
+            Member.deleted_at.is_(None),
+        )
+        .order_by(
+            Member.created_at.desc(),
+            Member.joined_at.desc(),
+            Member.id.desc(),
+        )
     ).all()
     return TrainerMembersResponse(
         total_members=len(members),
@@ -79,7 +148,10 @@ def get_my_member_count(
     db: Annotated[Session, Depends(get_db)],
 ) -> TrainerMemberCountResponse:
     total_members = db.scalar(
-        select(func.count(Member.id)).where(Member.trainer_id == trainer.id)
+        select(func.count(Member.id)).where(
+            Member.trainer_id == trainer.id,
+            Member.deleted_at.is_(None),
+        )
     )
     return TrainerMemberCountResponse(
         trainer_id=trainer.id,
@@ -94,7 +166,7 @@ def get_trainer_by_id(
     _: Annotated[User, Depends(require_permissions("trainers:read:any"))],
 ) -> Trainer:
     trainer = db.get(Trainer, trainer_id)
-    if trainer is None:
+    if trainer is None or trainer.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Trainer not found.",
@@ -163,7 +235,7 @@ def provision_trainer_account(
     _: Annotated[User, Depends(require_permissions("trainers:manage_accounts"))],
 ) -> User:
     trainer = db.get(Trainer, trainer_id)
-    if trainer is None:
+    if trainer is None or trainer.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Trainer not found.",
@@ -226,7 +298,7 @@ def update_trainer(
     _: Annotated[User, Depends(require_permissions("trainers:update"))],
 ) -> Trainer:
     trainer = db.get(Trainer, trainer_id)
-    if trainer is None:
+    if trainer is None or trainer.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Trainer not found.",
@@ -301,17 +373,36 @@ def delete_trainer(
     _: Annotated[User, Depends(require_permissions("trainers:delete"))],
 ) -> None:
     trainer = db.get(Trainer, trainer_id)
-    if trainer is None:
+    if trainer is None or trainer.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Trainer not found.",
         )
 
-    user = db.get(User, trainer.user_id) if trainer.user_id else None
-    db.delete(trainer)
-    if user is not None:
-        db.delete(user)
+    trainer.deleted_at = datetime.now(timezone.utc)
+    trainer.is_active = False
+    if trainer.user is not None:
+        trainer.user.is_active = False
     commit_or_conflict(db)
+
+
+@router.post("/{trainer_id}/restore", response_model=TrainerResponse)
+def restore_trainer(
+    trainer_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, Depends(require_permissions("trainers:delete"))],
+) -> Trainer:
+    trainer = db.get(Trainer, trainer_id)
+    if trainer is None or trainer.deleted_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Deleted trainer not found.",
+        )
+
+    trainer.deleted_at = None
+    commit_or_conflict(db)
+    db.refresh(trainer)
+    return trainer
 
 
 @router.patch(
@@ -325,14 +416,14 @@ def assign_trainer_to_member(
     _: Annotated[User, Depends(require_permissions("trainers:assign_members"))],
 ) -> AssignTrainerResponse:
     member = db.get(Member, member_id)
-    if member is None:
+    if member is None or member.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found.",
         )
 
     trainer = db.get(Trainer, data.trainer_id)
-    if trainer is None:
+    if trainer is None or trainer.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Trainer not found.",

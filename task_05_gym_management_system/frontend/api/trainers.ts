@@ -1,47 +1,22 @@
 import Joi from "joi";
-import { gymApi } from "@/lib/gym-api";
-import { validateApiResponse, validateForm } from "@/lib/validation";
-
-export type Trainer = {
-  id: string;
-  full_name: string;
-  phone: string;
-  email: string | null;
-  specialization: string;
-  experience_years: number;
-  gender: string | null;
-  date_of_birth: string | null;
-  emergency_contact: string | null;
-  joining_date: string;
-  is_active: boolean;
-};
-
-export type TrainerMember = {
-  id: string;
-  full_name: string;
-  phone: string;
-  email: string | null;
-};
-
-export type TrainerCreateInput = {
-  full_name: string;
-  phone: string;
-  email: string;
-  password: string;
-  specialization: string;
-  experience_years: number;
-  gender?: string | null;
-  date_of_birth?: string | null;
-  emergency_contact?: string | null;
-};
-
-export type TrainerUpdateInput = Partial<
-  Omit<TrainerCreateInput, "password">
-> & {
-  is_active?: boolean;
-};
-
-export type TrainerSelfProfile = Trainer;
+import { gymApi } from "@/api/client";
+import {
+  personNameSchema,
+  phoneNumberSchema,
+  specializationSchema,
+  validateApiResponse,
+  validateForm,
+} from "@/lib/validation";
+import type {
+  Trainer,
+  TrainerCreateInput,
+  TrainerListParams,
+  TrainerListResponse,
+  TrainerMember,
+  TrainerSelfProfile,
+  TrainerSelfUpdateInput,
+  TrainerUpdateInput,
+} from "@/types/trainer";
 
 const uuidSchema = Joi.string().guid().required();
 const trainerSchema = Joi.object({
@@ -56,11 +31,13 @@ const trainerSchema = Joi.object({
   emergency_contact: Joi.string().allow(null).required(),
   joining_date: Joi.string().required(),
   is_active: Joi.boolean().required(),
+  deleted_at: Joi.string().isoDate().allow(null).required(),
 }).required();
 
 const trainerListSchema = Joi.object({
   message: Joi.string().required(),
   data: Joi.array().items(trainerSchema.optional()).required(),
+  total_count: Joi.number().integer().min(0).required(),
 }).required();
 
 const trainerMemberSchema = Joi.object({
@@ -81,18 +58,15 @@ const trainerMemberCountSchema = Joi.object({
 }).required();
 
 const trainerCreateSchema = Joi.object({
-  full_name: Joi.string().trim().min(1).max(100).required(),
-  phone: Joi.string().trim().pattern(/^\+?[0-9\s().-]{7,20}$/).required(),
+  full_name: personNameSchema.required(),
+  phone: phoneNumberSchema.required(),
   email: Joi.string().trim().email({ tlds: { allow: false } }).required(),
   password: Joi.string().min(8).max(128).required(),
-  specialization: Joi.string().trim().min(2).max(100).required(),
+  specialization: specializationSchema.required(),
   experience_years: Joi.number().integer().min(0).max(80).required(),
   gender: Joi.string().trim().max(10).allow(null),
   date_of_birth: Joi.string().isoDate().allow(null),
-  emergency_contact: Joi.string()
-    .trim()
-    .pattern(/^\+?[0-9\s().-]{7,20}$/)
-    .allow(null),
+  emergency_contact: phoneNumberSchema.allow(null),
 }).required();
 
 const trainerUpdateSchema = trainerCreateSchema
@@ -102,6 +76,18 @@ const trainerUpdateSchema = trainerCreateSchema
   .fork(["password"], (schema) => schema.forbidden())
   .append({ is_active: Joi.boolean() })
   .min(1);
+
+const trainerSelfUpdateSchema = Joi.object({
+  full_name: personNameSchema,
+  phone: phoneNumberSchema,
+  specialization: specializationSchema,
+  experience_years: Joi.number().integer().min(0).max(80),
+  gender: Joi.string().trim().max(10).allow(null),
+  date_of_birth: Joi.string().isoDate().allow(null),
+  emergency_contact: phoneNumberSchema.allow(null),
+})
+  .min(1)
+  .required();
 
 const trainerSelfSummarySchema = Joi.object({
   id: uuidSchema,
@@ -121,32 +107,22 @@ const provisionAccountSchema = Joi.object({
   password: Joi.string().min(8).max(128).optional(),
 }).required();
 
-export async function getTrainers(): Promise<Trainer[]> {
-  const { data } = await gymApi.get<unknown>("/api/v1/trainers/");
-  const result = validateApiResponse<{
-    message: string;
-    data: Trainer[];
-  }>(trainerListSchema, data, "Trainers");
-  return result.data;
+export async function getTrainersPage(
+  params: TrainerListParams = {},
+  deleted = false,
+): Promise<TrainerListResponse> {
+  const path = deleted ? "/api/v1/trainers/deleted" : "/api/v1/trainers/";
+  const { data } = await gymApi.get<unknown>(path, { params });
+  return validateApiResponse<TrainerListResponse>(
+    trainerListSchema,
+    data,
+    "Trainers",
+  );
 }
 
-export async function getAllTrainers(): Promise<Trainer[]> {
-  const pageSize = 100;
-  const trainers: Trainer[] = [];
-
-  for (let offset = 0; ; offset += pageSize) {
-    const { data } = await gymApi.get<unknown>("/api/v1/trainers/", {
-      params: { limit: pageSize, offset },
-    });
-    const page = validateApiResponse<{
-      message: string;
-      data: Trainer[];
-    }>(trainerListSchema, data, "Trainers");
-    trainers.push(...page.data);
-    if (page.data.length < pageSize) {
-      return trainers;
-    }
-  }
+export async function getTrainerCount(): Promise<number> {
+  const { total_count } = await getTrainersPage({ limit: 1 });
+  return total_count;
 }
 
 export async function getTrainer(trainerId: string): Promise<Trainer> {
@@ -157,6 +133,21 @@ export async function getTrainer(trainerId: string): Promise<Trainer> {
 
 export async function getMyTrainerProfile(): Promise<TrainerSelfProfile> {
   const { data } = await gymApi.get<unknown>("/api/v1/trainers/me");
+  return validateApiResponse<TrainerSelfProfile>(
+    trainerSchema,
+    data,
+    "Trainer profile",
+  );
+}
+
+export async function updateMyTrainerProfile(
+  values: TrainerSelfUpdateInput,
+): Promise<TrainerSelfProfile> {
+  const body = validateForm<TrainerSelfUpdateInput>(
+    trainerSelfUpdateSchema,
+    values,
+  );
+  const { data } = await gymApi.patch<unknown>("/api/v1/trainers/me", body);
   return validateApiResponse<TrainerSelfProfile>(
     trainerSchema,
     data,
@@ -205,6 +196,14 @@ export async function updateTrainer(
 export async function deleteTrainer(trainerId: string): Promise<void> {
   const id = validateForm<string>(uuidSchema, trainerId);
   await gymApi.delete(`/api/v1/trainers/${id}`);
+}
+
+export async function restoreTrainer(trainerId: string): Promise<Trainer> {
+  const id = validateForm<string>(uuidSchema, trainerId);
+  const { data } = await gymApi.post<unknown>(
+    `/api/v1/trainers/${id}/restore`,
+  );
+  return validateApiResponse<Trainer>(trainerSchema, data, "Trainer");
 }
 
 export async function provisionTrainerAccount(

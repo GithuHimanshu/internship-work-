@@ -29,7 +29,9 @@ backend/
 frontend/
   app/                      Pages and route groups
   components/               Forms and dashboard UI
-  lib/                      API clients, validation, and error messages
+  api/                      API clients, request validation, and errors
+  types/                    Shared frontend types
+  lib/                      Shared utilities and validation helpers
   package.json              Frontend scripts and packages
 ```
 
@@ -46,7 +48,7 @@ The database models are in `backend/src/models/`. Alembic creates and updates th
 ```text
 Browser
   -> Next.js frontend (usually http://localhost:3000)
-  -> Axios API client (frontend/lib/gym-api.ts)
+  -> Axios API client (frontend/api/client.ts)
   -> FastAPI backend (usually http://127.0.0.1:8000)
   -> Router and permission checks
   -> SQLAlchemy database session
@@ -55,7 +57,7 @@ Browser
 
 For example, when an admin opens the member list:
 
-1. The dashboard calls a function in `frontend/lib/members-api.ts`.
+1. The dashboard calls a function in `frontend/api/members.ts`.
 2. Axios sends `GET /api/v1/members/` to the backend and adds the saved access token.
 3. FastAPI matches the URL to a function in `backend/src/routers/member_router.py`.
 4. The backend checks that the token is valid and that the user has permission to read all members.
@@ -166,14 +168,16 @@ Database migrations require a working PostgreSQL connection. The protected `GET 
 | --- | --- | --- |
 | Sign up and sign in | `/signup`, `/login` | `POST /api/v1/auth/register`, `POST /api/v1/auth/login` |
 | Account and session | Dashboard pages | `GET /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` |
-| Admin member management | `/admin`, `/admin/members` | `GET/POST /api/v1/members/`, `GET/PATCH/DELETE /api/v1/members/{id}` |
+| Admin member management | `/admin`, `/admin/members` | `GET/POST /api/v1/members/`, `GET/PATCH/DELETE /api/v1/members/{id}`, `GET /api/v1/members/deleted`, `POST /api/v1/members/{id}/restore` |
 | Member's own profile | `/member`, `/member/profile` | `GET/PATCH /api/v1/members/me` |
-| Admin trainer management | `/admin/trainers` | `GET/POST /api/v1/trainers/`, `GET/PATCH/DELETE /api/v1/trainers/{id}` |
+| Admin trainer management | `/admin/trainers` | `GET/POST /api/v1/trainers/`, `GET/PATCH/DELETE /api/v1/trainers/{id}`, `GET /api/v1/trainers/deleted`, `POST /api/v1/trainers/{id}/restore` |
 | Trainer's assigned members | `/trainer`, `/trainer/members` | `GET /api/v1/trainers/me`, `GET /api/v1/trainers/me/members`, `GET /api/v1/trainers/me/members/count` |
 | Assign a trainer to a member | Admin member screens | `PATCH /api/v1/trainers/members/{member_id}/assign-trainer` |
 | People search | Admin screens | `GET /api/v1/search/?q=...` |
 
 Most member, trainer, and search endpoints need a valid access token. The backend also checks the user's role and permission for each action; seeing a page in the frontend does not grant API permission.
+
+Member and trainer `DELETE` requests are soft deletes: records are hidden from normal lists and search, but admins can view them in the Deleted tab and restore them. Deactivation is separate: use `PATCH` with `{"is_active": false}` to disable the profile and its linked login; restore does not reactivate an account automatically.
 
 The route folders `app/(auth)` and `app/(dashboard)` are organizational groups in Next.js; the parentheses do not appear in the browser URL.
 

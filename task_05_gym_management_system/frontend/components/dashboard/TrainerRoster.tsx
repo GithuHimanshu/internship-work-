@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import useSWR from "swr";
-import { getApiErrorMessage } from "@/lib/api-errors";
-import { getMyTrainerMembers } from "@/lib/trainers-api";
+import { getApiErrorMessage } from "@/api/errors";
+import { getMyTrainerMembers } from "@/api/trainers";
 
 const PAGE_SIZE = 10;
 
@@ -17,24 +17,32 @@ export default function TrainerRoster() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
-  const filteredMembers = (members ?? []).filter((member) => {
-    if (!normalizedSearch) return true;
-    const digitsOnly = searchTerm.replace(/\D/g, "");
-    return (
-      member.full_name.toLocaleLowerCase().includes(normalizedSearch) ||
-      (member.email ?? "").toLocaleLowerCase().includes(normalizedSearch) ||
-      member.phone.toLocaleLowerCase().includes(normalizedSearch) ||
-      Boolean(
-        digitsOnly &&
-          member.phone.replace(/\D/g, "").includes(digitsOnly),
-      )
-    );
-  });
+  const digitsOnly = searchTerm.replace(/\D/g, "");
+  const filteredMembers = useMemo(
+    () =>
+      (members ?? []).filter((member) => {
+        if (!normalizedSearch) return true;
+        return (
+          member.full_name.toLocaleLowerCase().includes(normalizedSearch) ||
+          (member.email ?? "").toLocaleLowerCase().includes(normalizedSearch) ||
+          member.phone.toLocaleLowerCase().includes(normalizedSearch) ||
+          Boolean(
+            digitsOnly &&
+              member.phone.replace(/\D/g, "").includes(digitsOnly),
+          )
+        );
+      }),
+    [digitsOnly, members, normalizedSearch],
+  );
   const pageCount = Math.ceil(filteredMembers.length / PAGE_SIZE);
   const visiblePage = pageCount ? Math.min(currentPage, pageCount) : 1;
-  const visibleMembers = filteredMembers.slice(
-    (visiblePage - 1) * PAGE_SIZE,
-    visiblePage * PAGE_SIZE,
+  const visibleMembers = useMemo(
+    () =>
+      filteredMembers.slice(
+        (visiblePage - 1) * PAGE_SIZE,
+        visiblePage * PAGE_SIZE,
+      ),
+    [filteredMembers, visiblePage],
   );
   const firstVisibleMember = filteredMembers.length
     ? (visiblePage - 1) * PAGE_SIZE + 1
@@ -47,13 +55,10 @@ export default function TrainerRoster() {
   return (
     <section>
       <div className="mb-7">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-[#b4f179]">
-          Trainer workspace
-        </p>
-        <h1 className="text-3xl font-semibold tracking-[-.055em] sm:text-4xl">
+        <h1 className="text-[28px] font-semibold tracking-[-.04em] sm:text-[36px]">
           My members
         </h1>
-        <p className="mt-2 text-sm leading-6 text-white/50">
+        <p className="mt-2 text-sm leading-6 text-[#596653]">
           Members currently assigned to your trainer account.
         </p>
       </div>
@@ -61,24 +66,24 @@ export default function TrainerRoster() {
       {error && (
         <div
           role="alert"
-          className="mb-5 rounded-xl border border-rose-300/15 bg-rose-300/[.05] px-4 py-3 text-sm text-rose-100"
+          className="mb-5 rounded-xl border border-rose-300/15 bg-rose-300/[.05] px-4 py-3 text-sm text-rose-800"
         >
           <p>{getApiErrorMessage(error, "Your member roster could not be loaded.")}</p>
           <button
             type="button"
             onClick={() => void mutate()}
-            className="mt-2 font-medium text-[#c5f59a] underline underline-offset-4"
+            className="mt-2 font-medium text-[#416827] underline underline-offset-4"
           >
             Try again
           </button>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-white/[.08] bg-[#101512]">
-        <div className="flex flex-col gap-4 border-b border-white/[.06] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="overflow-hidden rounded-xl border border-[#dfe6dc] bg-white shadow-[0_1px_2px_rgba(26,28,23,.04)]">
+        <div className="flex flex-col gap-3 border-b border-[#dfe6dc] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h2 className="font-semibold">Assigned members</h2>
-            <p className="mt-1 text-xs text-white/40">
+            <p className="mt-1 text-xs text-[#596653]">
               {isLoading
                 ? "Loading your roster…"
                 : `${filteredMembers.length} of ${members?.length ?? 0} members`}
@@ -90,7 +95,7 @@ export default function TrainerRoster() {
             </label>
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#596653]"
               size={16}
             />
             <input
@@ -102,7 +107,7 @@ export default function TrainerRoster() {
                 setCurrentPage(1);
               }}
               placeholder="Search name, email, or phone"
-              className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0b100d] py-2 pl-10 pr-10 text-sm text-white/85 outline-none transition placeholder:text-white/35 focus-visible:border-[#b4f179]/60 focus-visible:ring-2 focus-visible:ring-[#b4f179]/15"
+              className="min-h-11 w-full rounded-xl border border-[#dfe6dc] bg-[#f9fbf7] py-2 pl-10 pr-10 text-sm text-[#202d1e] outline-none transition placeholder:text-[#596653] focus-visible:border-[#b4f179]/60 focus-visible:ring-2 focus-visible:ring-[#b4f179]/15"
             />
             {searchTerm && (
               <button
@@ -112,7 +117,7 @@ export default function TrainerRoster() {
                   setCurrentPage(1);
                 }}
                 aria-label="Clear member search"
-                className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-white/45 transition hover:bg-white/[.06] hover:text-white"
+                className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-[#596653] transition hover:bg-[#edf2e9] hover:text-[#182318]"
               >
                 <X size={15} />
               </button>
@@ -120,12 +125,12 @@ export default function TrainerRoster() {
           </div>
         </div>
         {isLoading && (
-          <p role="status" className="px-5 py-10 text-center text-sm text-white/45">
+          <p role="status" className="px-5 py-10 text-center text-sm text-[#596653]">
             Loading your members…
           </p>
         )}
         {!isLoading && !error && (members?.length ?? 0) === 0 && (
-          <p className="px-5 py-10 text-center text-sm text-white/45">
+          <p className="px-5 py-10 text-center text-sm text-[#596653]">
             No members are assigned to you yet.
           </p>
         )}
@@ -134,20 +139,20 @@ export default function TrainerRoster() {
           (members?.length ?? 0) > 0 &&
           filteredMembers.length === 0 && (
             <div className="px-5 py-10 text-center">
-              <p className="text-sm text-white/65">
+              <p className="text-sm text-[#465441]">
                 No members matched your search.
               </p>
-              <p className="mt-1 text-xs text-white/40">
+              <p className="mt-1 text-xs text-[#596653]">
                 Try a name, email, or phone number.
               </p>
             </div>
           )}
         {!isLoading && visibleMembers.length > 0 && (
-          <ul className="divide-y divide-white/[.06]">
+          <ul className="divide-y divide-[#e3e9df]">
             {visibleMembers.map((member) => (
               <li key={member.id} className="px-5 py-4 sm:px-6">
-                <p className="font-medium text-white/85">{member.full_name}</p>
-                <p className="mt-1 text-xs text-white/45">
+                <p className="font-medium text-[#202d1e]">{member.full_name}</p>
+                <p className="mt-1 text-xs text-[#596653]">
                   {member.email ?? "No email"} · {member.phone}
                 </p>
               </li>
@@ -155,8 +160,8 @@ export default function TrainerRoster() {
           </ul>
         )}
         {!isLoading && !error && filteredMembers.length > 0 && (
-          <div className="flex flex-col gap-3 border-t border-white/[.06] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p className="text-xs text-white/45">
+          <div className="flex flex-col gap-3 border-t border-[#dfe6dc] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p className="text-xs text-[#596653]">
               Showing {firstVisibleMember}–{lastVisibleMember} of{" "}
               {filteredMembers.length} members
             </p>
@@ -172,13 +177,13 @@ export default function TrainerRoster() {
                   }
                   disabled={visiblePage <= 1}
                   aria-label="Previous page"
-                  className="min-h-10 rounded-lg border border-white/10 px-3 text-xs font-medium text-white/70 transition hover:bg-white/[.05] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="min-h-10 rounded-lg border border-[#dfe6dc] px-3 text-xs font-medium text-[#3f4b3b] transition hover:bg-[#edf2e9] disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   Previous
                 </button>
                 <span
                   aria-live="polite"
-                  className="min-w-20 text-center text-xs text-white/50"
+                  className="min-w-20 text-center text-xs text-[#596653]"
                 >
                   Page {visiblePage} of {pageCount}
                 </span>
@@ -189,7 +194,7 @@ export default function TrainerRoster() {
                   }
                   disabled={visiblePage >= pageCount}
                   aria-label="Next page"
-                  className="min-h-10 rounded-lg border border-white/10 px-3 text-xs font-medium text-white/70 transition hover:bg-white/[.05] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="min-h-10 rounded-lg border border-[#dfe6dc] px-3 text-xs font-medium text-[#3f4b3b] transition hover:bg-[#edf2e9] disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   Next
                 </button>

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import (
+    DateTime,
     ForeignKey,
     Integer,
     String,
@@ -46,6 +47,16 @@ class Trainer(Base):
         nullable=False,
     )
     is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=func.now(),
+        server_default=func.now(),
+        nullable=False,
+    )
     joining_date: Mapped[date] = mapped_column(
         default=date.today,
         server_default=func.current_date(),

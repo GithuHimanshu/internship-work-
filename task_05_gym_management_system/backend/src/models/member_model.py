@@ -1,10 +1,10 @@
 
 from __future__ import annotations
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint, Uuid, func, text
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database.database import Base
@@ -41,6 +41,16 @@ class Member(Base):
         nullable=True,
     )
     is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=func.now(),
+        server_default=func.now(),
+        nullable=False,
+    )
     joined_at: Mapped[date] = mapped_column(
         default=date.today,
         server_default=func.current_date(),

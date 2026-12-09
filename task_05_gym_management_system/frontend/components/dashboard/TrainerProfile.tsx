@@ -25,6 +25,7 @@ import type {
   TrainerSelfUpdateInput,
 } from "@/types/trainer";
 import {
+  birthDateSchema,
   phoneNumberSchema,
   FormValidationError,
   personNameSchema,
@@ -38,7 +39,7 @@ const trainerProfileSchema = Joi.object({
   specialization: specializationSchema.required(),
   experience_years: Joi.number().integer().min(0).max(80).required(),
   gender: Joi.string().trim().max(10).allow(null),
-  date_of_birth: Joi.string().isoDate().allow(null),
+  date_of_birth: birthDateSchema,
   emergency_contact: phoneNumberSchema.allow(null),
 }).required();
 
@@ -143,7 +144,13 @@ export default function TrainerProfile() {
     setDraft((current) => ({ ...current, [field]: value }));
     setSaved(false);
     setSaveError("");
-    setErrors((current) => ({ ...current, [field]: "" }));
+    const { error: fieldValidationError } = trainerProfileSchema
+      .extract(field)
+      .validate(value, { abortEarly: false });
+    setErrors((current) => ({
+      ...current,
+      [field]: fieldValidationError?.details[0]?.message ?? "",
+    }));
   }
 
   function startEditing() {
@@ -436,11 +443,17 @@ export default function TrainerProfile() {
                     min={0}
                     max={80}
                     step={1}
-                    value={draft.experience_years ?? 0}
+                    value={
+                      Number.isNaN(draft.experience_years)
+                        ? ""
+                        : draft.experience_years ?? 0
+                    }
                     onChange={(event) =>
                       updateField(
                         "experience_years",
-                        Number(event.target.value),
+                        event.target.value === ""
+                          ? Number.NaN
+                          : Number(event.target.value),
                       )
                     }
                     aria-invalid={Boolean(errors.experience_years)}

@@ -239,6 +239,35 @@ export default function TrainerDirectory() {
 
   const activeTrainerCount = activeTrainerPage?.total_count ?? 0;
   const deletedTrainerCount = deletedTrainerPage?.total_count ?? 0;
+  const trainerSummary = showDeleted
+    ? [
+        { label: "Deleted trainers", value: deletedTrainerCount },
+        {
+          label: "Shown in this view",
+          value: listIsLoading ? "—" : (visibleTrainers?.length ?? 0),
+        },
+      ]
+    : [
+        {
+          label: "Trainer records",
+          value: activeTrainerPage?.total_count ?? "—",
+        },
+        {
+          label: "Active in results",
+          value:
+            listIsLoading || isSearching
+              ? "—"
+              : (visibleTrainers?.filter((trainer) => trainer.is_active).length ?? 0),
+        },
+        {
+          label: "Inactive in results",
+          value:
+            listIsLoading || isSearching
+              ? "—"
+              : (visibleTrainers?.filter((trainer) => !trainer.is_active).length ?? 0),
+        },
+        { label: "Deleted records", value: deletedTrainerCount },
+      ];
 
   function initials(trainer: Trainer) {
     return trainer.full_name
@@ -405,6 +434,37 @@ export default function TrainerDirectory() {
         </div>
       )}
 
+      <section
+        aria-label="Trainer directory summary"
+        className="mb-5 rounded-xl border border-[#dfe6dc] bg-white px-4 py-4 sm:px-5"
+      >
+        <h2 className="mb-3 text-sm font-semibold text-[#1a1c17]">
+          {showDeleted ? "Deleted records" : "Trainer overview"}
+        </h2>
+        <dl
+          className={`grid gap-4 ${
+            trainerSummary.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-4"
+          }`}
+        >
+          {trainerSummary.map((item) => (
+            <div
+              key={item.label}
+              className="flex items-center justify-between gap-3 border-t border-[#e3e9df] pt-3 first:border-t-0 first:pt-0 sm:first:border-t-0"
+            >
+              <dt className="text-sm text-[#596653]">{item.label}</dt>
+              <dd className="text-xl font-semibold tabular-nums text-[#1a1c17]">
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {!showDeleted && (
+          <p className="mt-3 text-xs leading-5 text-[#596653]">
+            Active and inactive counts reflect the current page or search results.
+          </p>
+        )}
+      </section>
+
       <section aria-label="Trainer directory" className="overflow-hidden rounded-xl border border-[#dfe6dc] bg-white shadow-[0_1px_2px_rgba(26,28,23,.04)]">
         <div className="flex flex-col gap-3 border-b border-[#dfe6dc] px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
           <div
@@ -518,7 +578,7 @@ export default function TrainerDirectory() {
 
         {!listIsLoading && !isSearching && visibleTrainers && visibleTrainers.length > 0 && (
           <>
-            <div className="hidden overflow-x-auto xl:block">
+            <div className="hidden overflow-x-auto 2xl:block">
               <table className="w-full text-left">
                 <thead className="border-b border-[#dfe6dc] bg-[#f3f4eb]/50 text-[11px] font-semibold uppercase tracking-[.08em] text-[#73796b]">
                   <tr>
@@ -555,7 +615,7 @@ export default function TrainerDirectory() {
               </table>
             </div>
 
-            <ul className="divide-y divide-[#dfe6dc] xl:hidden">
+            <ul className="divide-y divide-[#dfe6dc] 2xl:hidden">
               {visibleTrainers.map((trainer) => (
                 <li key={trainer.id} className="px-4 py-3.5 sm:px-5">
                   <div className="flex items-start gap-3">

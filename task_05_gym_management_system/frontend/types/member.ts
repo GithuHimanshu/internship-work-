@@ -1,6 +1,10 @@
 export type TrainerSummary = {
   id: string;
   full_name: string;
+  phone: string;
+  email: string | null;
+  specialization: string;
+  experience_years: number;
 };
 
 export type Member = {

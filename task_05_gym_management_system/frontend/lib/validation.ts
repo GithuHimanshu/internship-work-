@@ -35,6 +35,23 @@ export const phoneNumberSchema = Joi.string()
     "string.phoneDigits": "Phone number must contain 7 to 15 digits.",
   });
 
+export const birthDateSchema = Joi.string()
+  .isoDate()
+  .allow(null)
+  .custom((value, helpers) => {
+    if (typeof value !== "string") return value;
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+    return value > today ? helpers.error("date.future") : value;
+  })
+  .messages({
+    "date.future": "Date of birth cannot be in the future.",
+  });
+
 export class FormValidationError extends Error {
   constructor(readonly fieldErrors: Record<string, string>) {
     super("Please check the form.");

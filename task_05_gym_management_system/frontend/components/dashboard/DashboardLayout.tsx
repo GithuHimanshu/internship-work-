@@ -2,10 +2,13 @@
 
 import {
   Activity,
+  BadgeIndianRupee,
+  ClipboardList,
   Dumbbell,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
   Users,
   X,
 } from "lucide-react";
@@ -59,15 +62,30 @@ const navigation = {
     { label: "Overview", href: "/admin", icon: LayoutDashboard },
     { label: "Members", href: "/admin/members", icon: Users },
     { label: "Trainers", href: "/admin/trainers", icon: Dumbbell },
+    {
+      label: "Plans & subscriptions",
+      href: "/admin/membership",
+      icon: BadgeIndianRupee,
+    },
+    { label: "Member requests", href: "/admin/requests", icon: ClipboardList },
   ],
   trainer: [
     { label: "Overview", href: "/trainer", icon: LayoutDashboard },
     { label: "My members", href: "/trainer/members", icon: Users },
+    { label: "Workout plans", href: "/trainer/workouts", icon: Dumbbell },
+    // { label: "Member chat", href: "/trainer/chat", icon: MessageCircle },
     { label: "My profile", href: "/trainer/profile", icon: Activity },
   ],
   member: [
     { label: "Overview", href: "/member", icon: LayoutDashboard },
     { label: "My profile", href: "/member/profile", icon: Activity },
+    { label: "My workout plan", href: "/member/workouts", icon: Dumbbell },
+    // { label: "Chat with trainer", href: "/member/chat", icon: MessageCircle },
+    {
+      label: "Plans & subscription",
+      href: "/member/membership",
+      icon: BadgeIndianRupee,
+    },
   ],
 };
 
@@ -118,7 +136,10 @@ export default function DashboardLayout({
     };
 
     window.addEventListener("gym:auth-expired", handleExpiredSession);
-    window.addEventListener("gym:trainer-profile-updated", handleProfileUpdated);
+    window.addEventListener(
+      "gym:trainer-profile-updated",
+      handleProfileUpdated,
+    );
     getCurrentUser()
       .then((user) => {
         if (!active) return;
@@ -153,7 +174,10 @@ export default function DashboardLayout({
     return () => {
       active = false;
       window.removeEventListener("gym:auth-expired", handleExpiredSession);
-      window.removeEventListener("gym:trainer-profile-updated", handleProfileUpdated);
+      window.removeEventListener(
+        "gym:trainer-profile-updated",
+        handleProfileUpdated,
+      );
     };
   }, [role, router]);
 
@@ -173,7 +197,7 @@ export default function DashboardLayout({
     if (event.key !== "Tab") return;
 
     const focusable = navigationRef.current?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled])',
+      "a[href], button:not([disabled])",
     );
     if (!focusable?.length) return;
     const first = focusable[0];
@@ -264,7 +288,9 @@ export default function DashboardLayout({
                 <Activity size={16} />
               </span>
               <span className="min-w-0">
-                <strong className="block truncate text-sm font-semibold">Your gym</strong>
+                <strong className="block truncate text-sm font-semibold">
+                  Your gym
+                </strong>
                 <span className="mt-0.5 block truncate text-xs text-[#596653]">
                   {labels[role]} workspace
                 </span>
@@ -358,7 +384,10 @@ export default function DashboardLayout({
                 <span className="hidden text-sm font-semibold text-[#1a1c17] sm:inline">
                   {accountName || accountEmail || "Account"}
                 </span>
-                <span className="hidden text-[#73796b] sm:inline" aria-hidden="true">
+                <span
+                  className="hidden text-[#73796b] sm:inline"
+                  aria-hidden="true"
+                >
                   ·
                 </span>
                 <span className="text-xs font-semibold text-[#416827]">
@@ -378,7 +407,7 @@ export default function DashboardLayout({
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-7 sm:py-9 lg:px-10 lg:py-10"
+            className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-7 lg:py-8"
           >
             {children}
           </main>

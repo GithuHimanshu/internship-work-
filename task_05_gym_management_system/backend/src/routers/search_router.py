@@ -1,3 +1,4 @@
+import uuid
 from typing import Literal, Optional
 from typing import Annotated
 from fastapi import APIRouter, Query, Depends
@@ -34,6 +35,7 @@ def _search(
     kind: str,
     q: str,
     limit: int,
+    owner_admin_id: uuid.UUID,
     offset: int = 0,
     active_only: bool = False,
     prefix_only: bool = False,
@@ -45,6 +47,7 @@ def _search(
         else f"%{escaped_query}%"
     )
     filters = [model.deleted_at.is_(None)]
+    filters.append(model.owner_admin_id == owner_admin_id)
     if active_only:
         filters.append(model.is_active.is_(True))
 
@@ -86,7 +89,7 @@ def _search(
             summary="Search members and trainers by name, phone or email (admin only)")
 def search_people(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("members:read:any"))],
+    current_user: Annotated[User, Depends(require_permissions("members:read:any"))],
     q: str = Query(min_length=2, max_length=50,
                    description="Name, phone ya email ka koi bhi hissa"),
     type: Literal["all", "member", "trainer"] = "all",
@@ -102,10 +105,26 @@ def search_people(
     results: list[dict] = []
     if type in ("all", "member"):
         results += _search(
-            db, Member, "member", q, limit, offset, active_only, prefix_only
+            db,
+            Member,
+            "member",
+            q,
+            limit,
+            current_user.id,
+            offset,
+            active_only,
+            prefix_only,
         )
     if type in ("all", "trainer"):
         results += _search(
-            db, Trainer, "trainer", q, limit, offset, active_only, prefix_only
+            db,
+            Trainer,
+            "trainer",
+            q,
+            limit,
+            current_user.id,
+            offset,
+            active_only,
+            prefix_only,
         )
     return results

@@ -71,7 +71,17 @@ class Trainer(Base):
         ),
         nullable=True,
     )
-    user: Mapped[Optional[User]] = relationship("User")
+    owner_admin_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid,
+        ForeignKey(
+            "users.id",
+            name="fk_trainers_owner_admin_id_users",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+        index=True,
+    )
+    user: Mapped[Optional[User]] = relationship("User", foreign_keys=[user_id])
     members: Mapped[list["Member"]] = relationship(
         "Member",
         back_populates="trainer",

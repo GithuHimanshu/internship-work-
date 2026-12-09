@@ -74,7 +74,7 @@ The browser and API run on different local ports, so the backend allows the conf
 4. **Refresh:** If a protected request returns 401, the frontend tries `POST /api/v1/auth/refresh` using the cookie, then retries the original request once.
 5. **Logout:** `POST /api/v1/auth/logout` invalidates existing tokens for that account and clears the refresh cookie.
 
-Public signup creates **member** accounts only. Create the first **admin** with `create_admin.py`. Admins can add trainers and manage gym records. A role controls both the dashboard a user sees and which API actions are allowed.
+Public signup creates **member** accounts only. Create the first **admin** with `create_admin.py`. Admins can add trainers and manage gym records. Each admin is scoped to the members, trainers, plans, and subscriptions owned by that admin; trainers see only members assigned to them. A role controls both the dashboard a user sees and which API actions are allowed.
 
 ## Before you start
 
@@ -173,9 +173,22 @@ Database migrations require a working PostgreSQL connection. The protected `GET 
 | Admin trainer management | `/admin/trainers` | `GET/POST /api/v1/trainers/`, `GET/PATCH/DELETE /api/v1/trainers/{id}`, `GET /api/v1/trainers/deleted`, `POST /api/v1/trainers/{id}/restore` |
 | Trainer's assigned members | `/trainer`, `/trainer/members` | `GET /api/v1/trainers/me`, `GET /api/v1/trainers/me/members`, `GET /api/v1/trainers/me/members/count` |
 | Assign a trainer to a member | Admin member screens | `PATCH /api/v1/trainers/members/{member_id}/assign-trainer` |
+| Trainer-managed workout plans and saved versions | `/trainer/workouts`, `/trainer/members`, `/member/workouts` | `GET /api/v1/workouts/me`, `GET/PATCH /api/v1/workouts/members/{member_id}`, `GET /api/v1/workouts/members/{member_id}/history` |
+| Member workout completion history | `/member/workouts` | `GET/POST /api/v1/workouts/me/completions` |
+| Private member-trainer chat | `/trainer/chat`, `/member/chat` | `GET /api/v1/chat/me`, `POST /api/v1/chat/me/messages`, `GET /api/v1/chat/members/{member_id}`, `POST /api/v1/chat/members/{member_id}/messages` |
+| Plans and subscriptions | `/admin/membership`, `/member/membership` | `GET/POST /api/v1/membership/plans`, `PATCH /api/v1/membership/plans/{id}`, `GET /api/v1/membership/subscriptions` and `/subscriptions/me`, `POST /api/v1/membership/subscriptions/me`, `POST /api/v1/membership/subscriptions/{id}/review`, `POST /api/v1/membership/subscriptions/me/{id}/cancel` |
+| Member plan/trainer change requests | `/admin/requests`, `/member/membership`, `/member` | `GET/POST /api/v1/member-requests/{membership-change,trainer-change}[/me]`, `POST /api/v1/member-requests/{membership-change,trainer-change}/{id}/review` |
+| Member fitness goals and progress | `/member` | `GET /api/v1/progress/me`, `POST /api/v1/progress/me/goals`, `PATCH /api/v1/progress/me/goals/{id}`, `POST /api/v1/progress/me/entries` |
+| Active trainer choices | `/member` | `GET /api/v1/trainers/available` |
 | People search | Admin screens | `GET /api/v1/search/?q=...` |
 
 Most member, trainer, and search endpoints need a valid access token. The backend also checks the user's role and permission for each action; seeing a page in the frontend does not grant API permission.
+
+Trainers can create or update one current workout plan for each currently assigned member. Each save preserves a full version snapshot, which the assigned trainer can review from the member roster; existing plans are carried into history by the migration. Only that member and their currently assigned trainer can read the current plan. Chat is a private conversation between the same assigned pair; inactive or unassigned accounts cannot send messages.
+
+Members can mark a workout day complete once per day and review the saved completion history. Fitness goals and measurements are private to the member account. Trainer changes and membership plan upgrades/downgrades are requests for gym-admin review; approving a trainer request changes the assignment. Approving a plan change switches the active plan while preserving its expiry date. Renewing the same active plan creates a pending manual-payment request; after approval, its duration is added to the existing expiry.
+
+The member subscription page includes confirmed-payment history and a downloadable demo HTML receipt. It is explicitly labeled as a demo receipt, not a tax invoice or proof of payment. Payment processing remains manual; the admin must confirm payment before a pending purchase or renewal activates.
 
 Member and trainer `DELETE` requests are soft deletes: records are hidden from normal lists and search, but admins can view them in the Deleted tab and restore them. Deactivation is separate: use `PATCH` with `{"is_active": false}` to disable the profile and its linked login; restore does not reactivate an account automatically.
 
@@ -184,8 +197,11 @@ The route folders `app/(auth)` and `app/(dashboard)` are organizational groups i
 ## What is not connected yet?
 
 - Class schedules and class bookings do not have backend API endpoints. The related dashboard pages show that the feature is not connected.
-- Membership pages are present in the frontend, but membership data endpoints are not implemented.
+- Workout logging, progress tracking, and chat notifications/read receipts are not included yet.
+- Subscription requests use manual payment confirmation by the gym admin; online payment integration is not enabled.
 - Forgot-password currently tells the user to contact the gym administrator; there is no password-reset API yet.
+
+The admin ownership migration assigns existing member and trainer records to the only admin when exactly one admin exists. If a database already has multiple admins, older records without ownership remain unassigned and need an explicit data-owner assignment before those records appear in an admin workspace.
 
 ## Common problems
 

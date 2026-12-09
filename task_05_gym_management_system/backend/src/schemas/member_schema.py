@@ -92,6 +92,10 @@ class MemberSelfUpdate(BaseModel):
 class TrainerSimple(BaseModel):
     id: uuid.UUID
     full_name: str
+    phone: str
+    email: Optional[EmailStr]
+    specialization: str
+    experience_years: int
 
     model_config = ConfigDict(from_attributes=True)
 

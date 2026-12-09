@@ -18,6 +18,8 @@ export type TrainerMember = {
   full_name: string;
   phone: string;
   email: string | null;
+  is_active: boolean;
+  joined_at?: string | null;
 };
 
 export type TrainerCreateInput = {

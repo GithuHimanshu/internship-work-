@@ -1,6 +1,7 @@
 import Joi from "joi";
 import { gymApi } from "@/api/client";
 import {
+  birthDateSchema,
   personNameSchema,
   validateApiResponse,
   validateForm,
@@ -21,6 +22,10 @@ const nullableText = (max: number) =>
 const trainerSummarySchema = Joi.object({
   id: uuidSchema,
   full_name: Joi.string().required(),
+  phone: Joi.string().required(),
+  email: Joi.string().email({ tlds: { allow: false } }).allow(null).required(),
+  specialization: Joi.string().required(),
+  experience_years: Joi.number().integer().min(0).required(),
 }).required();
 
 const memberSchema = Joi.object({
@@ -45,7 +50,7 @@ const memberCreateSchema = Joi.object({
   phone: Joi.string().trim().pattern(/^\+?[0-9\s().-]{7,20}$/).required(),
   email: Joi.string().trim().email({ tlds: { allow: false } }).allow(null),
   gender: nullableText(10),
-  date_of_birth: Joi.string().isoDate().allow(null),
+  date_of_birth: birthDateSchema,
   address: nullableText(255),
   emergency_contact: Joi.string()
     .trim()
@@ -63,7 +68,7 @@ const memberSelfUpdateSchema = Joi.object({
   full_name: personNameSchema,
   phone: Joi.string().trim().pattern(/^\+?[0-9\s().-]{7,20}$/),
   gender: nullableText(10),
-  date_of_birth: Joi.string().isoDate().allow(null),
+  date_of_birth: birthDateSchema,
   address: nullableText(255),
   emergency_contact: Joi.string()
     .trim()

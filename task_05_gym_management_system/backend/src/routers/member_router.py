@@ -23,7 +23,11 @@ from schemas.member_schema import (
     MemberUpdate,
 )
 from schemas.auth_schema import ProvisionProfileAccountRequest, UserResponse
-from services.access import ensure_can_access_member
+from services.access import (
+    ensure_admin_owns_member,
+    ensure_admin_owns_trainer,
+    ensure_can_access_member,
+)
 from services.database import commit_or_conflict
 
 router = APIRouter(prefix="/api/v1/members", tags=["Members"], dependencies=[
@@ -33,14 +37,17 @@ router = APIRouter(prefix="/api/v1/members", tags=["Members"], dependencies=[
 @router.get("/", response_model=list[MemberResponse])
 def get_members(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("members:read:any"))],
+    current_user: Annotated[User, Depends(require_permissions("members:read:any"))],
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> list[Member]:
     query = (
         select(Member)
         .options(selectinload(Member.trainer))
-        .where(Member.deleted_at.is_(None))
+        .where(
+            Member.deleted_at.is_(None),
+            Member.owner_admin_id == current_user.id,
+        )
         .order_by(
             Member.created_at.desc(),
             Member.joined_at.desc(),
@@ -55,14 +62,17 @@ def get_members(
 @router.get("/deleted", response_model=list[MemberResponse])
 def get_deleted_members(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("members:read:any"))],
+    current_user: Annotated[User, Depends(require_permissions("members:read:any"))],
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> list[Member]:
     query = (
         select(Member)
         .options(selectinload(Member.trainer))
-        .where(Member.deleted_at.is_not(None))
+        .where(
+            Member.deleted_at.is_not(None),
+            Member.owner_admin_id == current_user.id,
+        )
         .order_by(Member.deleted_at.desc(), Member.id)
         .limit(limit)
         .offset(offset)
@@ -141,7 +151,7 @@ def get_member(
 def create_member(
     data: MemberCreate,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("members:create"))],
+    current_user: Annotated[User, Depends(require_permissions("members:create"))],
 ) -> Member:
     if db.scalar(select(Member.id).where(Member.phone == data.phone)):
         raise HTTPException(
@@ -168,8 +178,9 @@ def create_member(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Cannot assign an inactive trainer.",
             )
+        ensure_admin_owns_trainer(current_user, trainer)
 
-    member = Member(**data.model_dump())
+    member = Member(**data.model_dump(), owner_admin_id=current_user.id)
     db.add(member)
     commit_or_conflict(db)
     db.refresh(member)
@@ -185,7 +196,7 @@ def provision_member_account(
     member_id: uuid.UUID,
     data: ProvisionProfileAccountRequest,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("members:manage_accounts"))],
+    current_user: Annotated[User, Depends(require_permissions("members:manage_accounts"))],
 ) -> User:
     member = db.get(Member, member_id)
     if member is None or member.deleted_at is not None:
@@ -193,6 +204,7 @@ def provision_member_account(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found.",
         )
+    ensure_admin_owns_member(current_user, member)
     if member.user_id is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -248,7 +260,7 @@ def update_member(
     member_id: uuid.UUID,
     data: MemberUpdate,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("members:update"))],
+    current_user: Annotated[User, Depends(require_permissions("members:update"))],
 ) -> Member:
     member = db.get(Member, member_id)
     if member is None or member.deleted_at is not None:
@@ -256,6 +268,7 @@ def update_member(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found.",
         )
+    ensure_admin_owns_member(current_user, member)
 
     changes = data.model_dump(exclude_unset=True)
     for field in ("full_name", "phone", "is_active"):
@@ -321,6 +334,7 @@ def update_member(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Cannot assign an inactive trainer.",
             )
+        ensure_admin_owns_trainer(current_user, trainer)
 
     if "is_active" in changes and member.user is not None:
         member.user.is_active = changes["is_active"]
@@ -336,7 +350,7 @@ def update_member(
 def delete_member(
     member_id: uuid.UUID,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("members:delete"))],
+    current_user: Annotated[User, Depends(require_permissions("members:delete"))],
 ) -> Response:
     member = db.get(Member, member_id)
     if member is None or member.deleted_at is not None:
@@ -344,6 +358,7 @@ def delete_member(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found.",
         )
+    ensure_admin_owns_member(current_user, member)
 
     member.deleted_at = datetime.now(timezone.utc)
     member.is_active = False
@@ -357,7 +372,7 @@ def delete_member(
 def restore_member(
     member_id: uuid.UUID,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("members:delete"))],
+    current_user: Annotated[User, Depends(require_permissions("members:delete"))],
 ) -> Member:
     member = db.get(Member, member_id)
     if member is None or member.deleted_at is None:
@@ -365,6 +380,7 @@ def restore_member(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Deleted member not found.",
         )
+    ensure_admin_owns_member(current_user, member)
 
     member.deleted_at = None
     commit_or_conflict(db)

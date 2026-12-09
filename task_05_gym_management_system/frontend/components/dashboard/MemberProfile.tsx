@@ -19,6 +19,7 @@ import { getApiErrorMessage } from "@/api/errors";
 import { getMyMemberProfile, updateMyMemberProfile } from "@/api/members";
 import type { Member, MemberSelfUpdateInput } from "@/types/member";
 import {
+  birthDateSchema,
   FormValidationError,
   personNameSchema,
   validateForm,
@@ -28,7 +29,7 @@ const profileUpdateSchema = Joi.object({
   full_name: personNameSchema.required(),
   phone: Joi.string().trim().pattern(/^\+?[0-9\s().-]{7,20}$/).required(),
   gender: Joi.string().trim().max(10).allow(null),
-  date_of_birth: Joi.string().isoDate().allow(null),
+  date_of_birth: birthDateSchema,
   address: Joi.string().trim().max(255).allow(null),
   emergency_contact: Joi.string()
     .trim()
@@ -133,7 +134,13 @@ export default function MemberProfile() {
     setDraft((current) => ({ ...current, [field]: value }));
     setSaved(false);
     setSaveError("");
-    setErrors((current) => ({ ...current, [field]: "" }));
+    const { error: fieldValidationError } = profileUpdateSchema
+      .extract(field)
+      .validate(value, { abortEarly: false });
+    setErrors((current) => ({
+      ...current,
+      [field]: fieldValidationError?.details[0]?.message ?? "",
+    }));
   }
 
   function startEditing() {
@@ -288,13 +295,13 @@ export default function MemberProfile() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-xs font-semibold text-[#43493d]">
                     Date of birth
-                    <input type="date" value={draft.date_of_birth ?? ""} onChange={(event) => updateField("date_of_birth", event.target.value || null)} className={fieldClassName} />
+                    <input type="date" value={draft.date_of_birth ?? ""} onChange={(event) => updateField("date_of_birth", event.target.value || null)} aria-invalid={Boolean(errors.date_of_birth)} aria-describedby={errors.date_of_birth ? "date_of_birth-error" : undefined} className={fieldClassName} />
                     {fieldError("date_of_birth")}
                   </label>
                   <label className="block text-xs font-semibold text-[#43493d]">
                     Gender
                     <div className="relative">
-                      <select value={draft.gender ?? ""} onChange={(event) => updateField("gender", event.target.value || null)} className={`${fieldClassName} appearance-none pr-10`}>
+                      <select value={draft.gender ?? ""} onChange={(event) => updateField("gender", event.target.value || null)} aria-invalid={Boolean(errors.gender)} aria-describedby={errors.gender ? "gender-error" : undefined} className={`${fieldClassName} appearance-none pr-10`}>
                         <option value="">Prefer not to say</option>
                         <option value="Female">Female</option>
                         <option value="Male">Male</option>
@@ -317,12 +324,12 @@ export default function MemberProfile() {
                 </div>
                 <label className="block text-xs font-semibold text-[#43493d]">
                   Phone number
-                  <input required type="tel" autoComplete="tel" value={draft.phone ?? ""} onChange={(event) => updateField("phone", event.target.value)} className={`${fieldClassName} font-mono tabular-nums`} />
+                  <input required type="tel" autoComplete="tel" value={draft.phone ?? ""} onChange={(event) => updateField("phone", event.target.value)} aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "phone-error" : undefined} className={`${fieldClassName} font-mono tabular-nums`} />
                   {fieldError("phone")}
                 </label>
                 <label className="block text-xs font-semibold text-[#43493d]">
                   Home address
-                  <textarea rows={2} maxLength={255} autoComplete="street-address" value={draft.address ?? ""} onChange={(event) => updateField("address", event.target.value || null)} className={`${fieldClassName} resize-y py-3`} />
+                  <textarea rows={2} maxLength={255} autoComplete="street-address" value={draft.address ?? ""} onChange={(event) => updateField("address", event.target.value || null)} aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? "address-error" : undefined} className={`${fieldClassName} resize-y py-3`} />
                   {fieldError("address")}
                 </label>
               </div>
@@ -334,7 +341,7 @@ export default function MemberProfile() {
               <div className="mt-5 flex flex-col gap-4">
                 <label className="block text-xs font-semibold text-[#43493d]">
                   Emergency contact phone
-                  <input type="tel" autoComplete="tel" value={draft.emergency_contact ?? ""} onChange={(event) => updateField("emergency_contact", event.target.value || null)} placeholder="+1 (555) 234-5678" className={`${fieldClassName} font-mono tabular-nums`} />
+                  <input type="tel" autoComplete="tel" value={draft.emergency_contact ?? ""} onChange={(event) => updateField("emergency_contact", event.target.value || null)} placeholder="+1 (555) 234-5678" aria-invalid={Boolean(errors.emergency_contact)} aria-describedby={errors.emergency_contact ? "emergency_contact-error" : undefined} className={`${fieldClassName} font-mono tabular-nums`} />
                   {fieldError("emergency_contact")}
                 </label>
               </div>
@@ -350,7 +357,7 @@ export default function MemberProfile() {
                 </div>
                 <p className="flex items-start gap-2 text-sm leading-5 text-[#43493d]">
                   <ShieldCheck size={14} className="mt-0.5 shrink-0 text-[#416827]" />
-                  Contact the front desk to update your plan or trainer.
+                  Request a plan from Plans & subscription. Contact the front desk to update your trainer.
                 </p>
               </dl>
             </ProfileCard>

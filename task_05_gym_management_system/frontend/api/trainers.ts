@@ -1,6 +1,7 @@
 import Joi from "joi";
 import { gymApi } from "@/api/client";
 import {
+  birthDateSchema,
   personNameSchema,
   phoneNumberSchema,
   specializationSchema,
@@ -45,6 +46,8 @@ const trainerMemberSchema = Joi.object({
   full_name: Joi.string().required(),
   phone: Joi.string().required(),
   email: Joi.string().allow(null).required(),
+  is_active: Joi.boolean().required(),
+  joined_at: Joi.string().allow(null).optional(),
 }).required();
 
 const trainerMembersSchema = Joi.object({
@@ -65,7 +68,7 @@ const trainerCreateSchema = Joi.object({
   specialization: specializationSchema.required(),
   experience_years: Joi.number().integer().min(0).max(80).required(),
   gender: Joi.string().trim().max(10).allow(null),
-  date_of_birth: Joi.string().isoDate().allow(null),
+  date_of_birth: birthDateSchema,
   emergency_contact: phoneNumberSchema.allow(null),
 }).required();
 
@@ -83,7 +86,7 @@ const trainerSelfUpdateSchema = Joi.object({
   specialization: specializationSchema,
   experience_years: Joi.number().integer().min(0).max(80),
   gender: Joi.string().trim().max(10).allow(null),
-  date_of_birth: Joi.string().isoDate().allow(null),
+  date_of_birth: birthDateSchema,
   emergency_contact: phoneNumberSchema.allow(null),
 })
   .min(1)

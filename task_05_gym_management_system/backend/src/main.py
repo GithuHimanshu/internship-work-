@@ -9,7 +9,16 @@ from core.config import settings
 from core.dependencies import require_permissions
 from database.database import get_db
 from models.user_model import User
-from routers import auth_router, member_router, search_router, trainer_router
+from routers import (
+    auth_router,
+    chat_router,
+    member_router,
+    member_feature_router,
+    membership_router,
+    search_router,
+    trainer_router,
+    workout_router,
+)
 
 app = FastAPI(
     title="Gym Management System",
@@ -18,9 +27,13 @@ app = FastAPI(
 )
 
 app.include_router(auth_router.router)
+app.include_router(chat_router.router)
 app.include_router(member_router.router)
+app.include_router(member_feature_router.router)
+app.include_router(membership_router.router)
 app.include_router(search_router.router)
 app.include_router(trainer_router.router)
+app.include_router(workout_router.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

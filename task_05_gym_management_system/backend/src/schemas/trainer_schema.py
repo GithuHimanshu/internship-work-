@@ -151,6 +151,8 @@ class TrainerMemberResponse(BaseModel):
     full_name: str
     phone: str
     email: Optional[str] = None
+    is_active: bool
+    joined_at: date
 
 
 class TrainerMembersResponse(BaseModel):

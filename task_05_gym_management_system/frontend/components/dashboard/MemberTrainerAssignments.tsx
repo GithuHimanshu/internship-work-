@@ -19,6 +19,9 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  UserCheck,
+  UserRoundX,
+  Users,
   X,
 } from "lucide-react";
 import { getApiErrorMessage } from "@/api/errors";
@@ -713,6 +716,29 @@ export default function MemberTrainerAssignments() {
       count: showDeleted && !isLoading ? members.length : undefined,
     },
   ];
+  const memberSummary = showDeleted
+    ? [{ label: "Archived members", value: isLoading ? "—" : String(members.length) }]
+    : [
+        { label: "Total members", value: isLoading ? "—" : String(members.length) },
+        {
+          label: "Active",
+          value: isLoading
+            ? "—"
+            : String(members.filter((member) => member.is_active).length),
+        },
+        {
+          label: "Inactive",
+          value: isLoading
+            ? "—"
+            : String(members.filter((member) => !member.is_active).length),
+        },
+        {
+          label: "Need a trainer",
+          value: isLoading
+            ? "—"
+            : String(members.filter((member) => !member.trainer_id).length),
+        },
+      ];
 
   async function handleAssign(member: Member, trainerId: string) {
     if (!trainerId || trainerId === member.trainer_id) return;
@@ -812,6 +838,52 @@ export default function MemberTrainerAssignments() {
   return (
     <>
       <PageHeading />
+      <section
+        aria-label="Member directory summary"
+        className="mb-5 rounded-xl border border-[#dfe6dc] bg-white px-4 py-4 sm:px-5"
+      >
+        <div className="mb-3 flex items-center gap-2">
+          {showDeleted ? (
+            <UserRoundX size={17} className="text-[#596653]" aria-hidden="true" />
+          ) : (
+            <Users size={17} className="text-[#416827]" aria-hidden="true" />
+          )}
+          <h2 className="text-sm font-semibold text-[#1a1c17]">
+            {showDeleted ? "Archived records" : "Member overview"}
+          </h2>
+        </div>
+        <dl
+          className={`grid gap-4 ${
+            memberSummary.length === 1 ? "max-w-xs" : "sm:grid-cols-2 lg:grid-cols-4"
+          }`}
+        >
+          {memberSummary.map((item, index) => (
+            <div
+              key={item.label}
+              className="flex items-center justify-between gap-3 border-t border-[#e3e9df] pt-3 first:border-t-0 first:pt-0 sm:first:border-t-0 lg:justify-start lg:gap-3"
+            >
+              {index === 1 && !showDeleted && (
+                <UserCheck
+                  size={15}
+                  className="hidden text-[#416827] lg:block"
+                  aria-hidden="true"
+                />
+              )}
+              {index === 2 && !showDeleted && (
+                <UserRoundX
+                  size={15}
+                  className="hidden text-[#596653] lg:block"
+                  aria-hidden="true"
+                />
+              )}
+              <dt className="text-sm text-[#596653]">{item.label}</dt>
+              <dd className="text-xl font-semibold tabular-nums text-[#1a1c17]">
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       {error && (
         <div
           role="alert"
